@@ -1,0 +1,36 @@
+name: Integrity
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  integrity:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: dotnet build src -c Release
+      - run: python tests/test_cli.py
+      - name: Smoke test published CLI
+        shell: bash
+        run: |
+          dotnet publish src -c Release --no-build -o artifacts
+          dotnet artifacts/SentinelForge.dll manifest artifacts > SHA256SUMS
+          dotnet artifacts/SentinelForge.dll verify artifacts SHA256SUMS
